@@ -1,8 +1,7 @@
-# Memory Policy (v1.0)
+# Memory Policy
 
-This is the rulebook the memory layer follows. The code implements it; the tests check it.
+This is the rulebook that i wanted the memory layer to  follow. The code implements it and the tests check it.
 If code and policy disagree, the policy wins and the code is a bug.
-The dataset examples in the appendix are illustrations, not the rules. The rules must hold on conversations nobody has seen.
 
 ## 0. Principles
 
