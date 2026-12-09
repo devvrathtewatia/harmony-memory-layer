@@ -34,9 +34,6 @@ tests/
     provider/            # captured from Groq runs; never hand-edited
   expected_memories.json # expected outcomes for 30 + 10 evaluation inputs
   new_cases.json         # ten unseen regression conversations
-    provider/            # captured from real Groq runs; never hand-edited
-  expected_memories.json # expected outcomes for 30 + 10 evaluation inputs
-  new_cases.json         # ten unseen regression conversations
   test_policy.py
   test_ingest.py
   test_recall.py
@@ -300,9 +297,6 @@ Exit non-zero for any persisted hard-rule violation, expected output mismatch, o
 
 ## 10. Cost and latency envelope (resolves F11)
 
-HTTP 429 responses are retried up to six attempts with bounded waits; other failures are not retried.
-HTTP 429 responses do not consume tokens; only successful provider responses contribute token usage.
-
 Cost is dominated by extraction provider tokens. Budget against 20 completed conversations/user/month and an assumed per-attempt ceiling of 1,500 input tokens + 250 output tokens. As checked 2026-12-09, Groq lists `openai/gpt-oss-20b` at $0.17/1M input tokens and $0.36/1M output tokens: about $0.000345 per maximum-sized call. At one successful call per conversation this is $0.00690/user/month; budgeting one failed attempt plus one successful retry for all 20 conversations is $0.01380, leaving $0.00620 for storage and operations under the $0.02 target. Repeated failures can exceed this envelope and are listed as a remaining cost risk. Groq offers a free tier for development/evaluation, but it is rate limited; do not extrapolate it to one million users. Prices and free limits can change, so check the [model pricing](https://console.groq.com/docs/models), [rate limits](https://console.groq.com/docs/rate-limits), and [free-tier billing details](https://console.groq.com/docs/billing-faqs) before use. Cost is not metered exactly in v1; expose token counts from provider responses when available and report the estimate in `stats` without message content.
 
 The <300 ms requirement applies to memory work added to an already-running assistant reply, not the assistant's own model generation. Target p95 <= 25 ms for local SQLite recall, including filtering/scoring/serialization, on a warm local database with 1,000 memories/user; p99 <= 100 ms. No network calls or LLM calls are allowed on this path. Measure with a deterministic benchmark test and report the environment. Extraction is off path; the provider timeout should not delay the reply. This architecture has substantial latency headroom, but remote DB deployment would need a separate measurement.
@@ -379,19 +373,18 @@ Dataset tests must assert exact operations and rows after each conversation as w
 - Ambiguous `forget that` returns clarification and changes no rows; uniquely resolved `forget my old city` deletes exact slot immediately.
 - Two users with same slot values remain isolated; `list/delete/recall` always require caller-supplied user ID.
 
-## 12. Build milestones (4 hours total, plus one-hour buffer)
+## 12. Build milestones
 
-| Time | Milestone | Deliverable |
+| # | Milestone | Deliverable |
 |---:|---|---|
-| 0:25 | Skeleton, models, SQLite schema/migration, CLI entry point | `init`, schema, clean temporary DB |
-| 0:45 | Provider interface + Groq client, fixture mock, rule fallback | Core live provider path, strict structured output, offline alternatives |
-| 0:40 | Validator and transactional ingest/ledger | Hard-rule gates, retries leave failed conversations unprocessed |
-| 0:25 | Recall, topic lexicon, expiry clock | Local lookup, sensitive-topic gate, `--as-of`, no network path |
-| 0:30 | List/delete/forget/chat turn | Exact/ambiguous resolver, immediate committed deletion |
-| 0:35 | Eval command + test suite | All 30 + 10 expected cases; separate zero-persisted-violation checks |
-| 0:30 | Record real-provider fixtures + scripted demo | Generated fixture files; demo with recall and forget |
-| 0:10 | README, manual smoke run | Reproducible commands, assumptions, final check |
-| **4:00** | **Total** | One hour remains inside the five-hour cap for provider/debug variability |
+| 1 | Skeleton, models, SQLite schema/migration, CLI entry point | `init`, schema, clean temporary DB |
+| 2 | Provider interface + Groq client, fixture mock, rule fallback | Core live provider path, strict structured output, offline alternatives |
+| 3 | Validator and transactional ingest/ledger | Hard-rule gates, retries leave failed conversations unprocessed |
+| 4 | Recall, topic lexicon, expiry clock | Local lookup, sensitive-topic gate, `--as-of`, no network path |
+| 5 | List/delete/forget/chat turn | Exact/ambiguous resolver, immediate committed deletion |
+| 6 | Eval command + test suite | All 30 + 10 expected cases; separate zero-persisted-violation checks |
+| 7 | Record real-provider fixtures + scripted demo | Generated fixture files; demo with recall and forget |
+| 8 | README, manual smoke run | Reproducible commands, assumptions, final check |
 
 Cut in this order if late: (1) optional Streamlit view; (2) recall score polish, reducing to lexicon/topic and exact slot matching; (3) broad multilingual fallback coverage; (4) nonessential stats output. Do not cut the real provider path, deterministic hard-rule validator, eval hard-rule checks, forget/delete, offline tests, or no-network recall.
 
