@@ -1,0 +1,23 @@
+[project]
+name = "memory-layer"
+version = "0.3.0"
+description = "A small persistent memory layer for a chat assistant"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+memory = "memory_layer.cli:main"
+memory-try-groq = "memory_layer.try_groq:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["memory_layer"]
+
+[tool.pytest.ini_options]
+testpaths = ["memory_layer/tests"]
