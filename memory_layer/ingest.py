@@ -16,9 +16,10 @@ Conversations are handled oldest first, by started_at.
 """
 
 import json
+import re
 import uuid
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 
 from . import db
@@ -179,6 +180,7 @@ def ingest_conversation(conn, user_id, conversation, extractor, config=None, as_
                 reason = check_operation(op, conversation, config, adult_slots)
 
             if reason is None:
+                op = widen_delete(op)
                 word = apply_operation(conn, user_id, conversation, op, forgotten)
             else:
                 word = reason
@@ -203,6 +205,16 @@ def ingest_conversation(conn, user_id, conversation, extractor, config=None, as_
     return outcome
 
 
+def widen_delete(op):
+    """"Forget all my health information" must clear the category, not one slot."""
+    if op.op == "DELETE":
+        wanted = re.search(r"\b(?:all|everything)(?: (?:of|about))?(?: (?:my|the))? (health|money|religion)\b",
+                           (op.evidence_clause or "").lower())
+        if wanted:
+            return replace(op, slot=None, sensitive_category=wanted.group(1))
+    return op
+
+
 def in_source_order(operations):
     """Apply changes in the order the user said them, so the last statement wins.
 
@@ -223,6 +235,10 @@ def apply_operation(conn, user_id, conversation, op, forgotten):
     """
     if op.op == "NOOP":
         return "noop"
+    # "Normal is fine" resets to the default: drop the old preference, store nothing.
+    if (op.op in ("ADD", "UPDATE") and op.slot == "preference.explanation_level"
+            and str(op.value).strip().lower() in ("normal", "default")):
+        return delete_operation(conn, user_id, replace(op, op="DELETE"), set())
     if op.op == "DELETE":
         return delete_operation(conn, user_id, op, forgotten)
 
