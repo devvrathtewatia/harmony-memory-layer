@@ -43,6 +43,25 @@ def test_a_clean_preference_passes():
     assert check(proposal(text), chat(text)) is None
 
 
+def test_assertion_before_help_question_is_not_rejected_as_a_question():
+    text = ("I'm writing a novel. My main character, Lucia, has a severe peanut "
+            "allergy. Can you help me with a scene?")
+    op = proposal(text, slot="project.writing_novel", value="true",
+                  memory_type="project", scope="global", topic="writing")
+    assert check(op, chat(text)) is None
+
+    protagonist = proposal(text, slot="project.novel.protagonist_name", value="Lucia",
+                           memory_type="project", scope="global", topic="writing")
+    assert check(protagonist, chat(text)) is None
+
+
+def test_question_without_a_prior_statement_is_still_rejected():
+    text = "Can you help me with a scene?"
+    op = proposal(text, slot="project.writing_novel", value="true",
+                  memory_type="project", scope="global", topic="writing")
+    assert check(op, chat(text)) == "question"
+
+
 def test_noop_always_passes():
     assert check(Operation(op="NOOP"), chat("hi")) is None
 

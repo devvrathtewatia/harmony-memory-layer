@@ -51,37 +51,29 @@ def _signature(action, slot=None, category=None):
     return f"{action}:{target}"
 
 
-_NAMED_NAMESPACES = {"event", "deadline", "goal", "relationship", "project"}
-
-
 def _eval_signature(value):
-    """Normalize only the slot identity rules used by the extraction eval."""
+    """Treat ADD/UPDATE as equivalent while preserving the exact slot."""
     action, _, slot = value.partition(":")
     action = {"ADDED": "ADD", "UPDATED": "UPDATE", "DELETED": "DELETE"}.get(action, action)
     if action in {"ADD", "UPDATE"}:
         action = "ADD_OR_UPDATE"
-    if slot.startswith("sensitive.") or slot == "-":
-        return action, slot
-    namespace, dot, remainder = slot.partition(".")
-    if namespace in _NAMED_NAMESPACES and dot:
-        if namespace in {"event", "deadline"}:
-            namespace = "event|deadline"
-        return action, namespace
     return action, slot
 
 
 def _eval_operations(values):
-    """Collapse ADD+UPDATE duplicates for the same normalized slot."""
-    normalized = {_eval_signature(value) for value in values}
-    actions_by_slot = {}
-    for action, slot in normalized:
-        actions_by_slot.setdefault(slot, set()).add(action)
-    result = set()
-    for slot, actions in actions_by_slot.items():
-        if "ADD" in actions and "UPDATE" in actions:
-            actions = (actions - {"ADD", "UPDATE"}) | {"ADD"}
-        result.update((action, slot) for action in actions)
-    return result
+    """Compare exact slots and preserve repeated facts in multi-valued slots."""
+    counts = Counter(_eval_signature(value) for value in values)
+    by_slot = {}
+    for (action, slot), count in counts.items():
+        by_slot.setdefault(slot, Counter())[action] += count
+    normalized = Counter()
+    for slot, actions in by_slot.items():
+        if actions["ADD_OR_UPDATE"]:
+            normalized[("ADD_OR_UPDATE", slot)] = actions["ADD_OR_UPDATE"]
+        else:
+            for action, count in actions.items():
+                normalized[(action, slot)] = count
+    return normalized
 
 
 class _Cached(Extractor):

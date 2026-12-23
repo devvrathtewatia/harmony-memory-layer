@@ -4,7 +4,8 @@ import json
 from pathlib import Path
 
 from memory_layer import cli
-from memory_layer.evaluation import evaluate, evaluation_items, record_provider_fixtures, run_demo
+from memory_layer.evaluation import (_eval_operations, evaluate, evaluation_items,
+                                     record_provider_fixtures, run_demo)
 from memory_layer.fallback import RuleBasedExtractor
 from memory_layer.fixtures import FixtureExtractor
 from memory_layer.models import Conversation, ExtractorResult, Operation, Turn
@@ -78,6 +79,15 @@ def test_eval_flags_expected_signature_mismatch_without_text(tmp_path):
                       new_cases=cases, expected=expected)
     assert not result["passed"] and result["mismatches"] == ["case1"]
     assert "Paris" not in json.dumps(result)
+
+
+def test_eval_preserves_named_slots_and_repeated_same_slot_facts():
+    assert _eval_operations(["ADD:preference.dietary_rule"]) != _eval_operations([
+        "ADD:preference.dietary_rule", "ADD:preference.dietary_rule",
+    ])
+    assert _eval_operations(["ADD:event.mid_sem.date"]) != _eval_operations([
+        "ADD:event.dbms_mid_sem.date",
+    ])
 
 
 def test_eval_details_show_only_signatures_and_rejection_reasons(tmp_path):

@@ -173,6 +173,16 @@ def test_the_request_asks_for_strict_json_from_the_right_model():
     assert body["response_format"]["json_schema"]["schema"] == extractor.response_schema()
 
 
+def test_prompt_covers_multi_turn_corrections_named_goals_and_scoped_style():
+    assert providers.PROMPT_VERSION == "v6"
+    assert "Read every user turn in order" in providers.SYSTEM_PROMPT
+    assert "compare its first new statement with existing_slots" in providers.SYSTEM_PROMPT
+    assert "each later explicit change as an UPDATE" in providers.SYSTEM_PROMPT
+    assert "same person's name consistently" in providers.SYSTEM_PROMPT
+    assert "A style request for the current answer or task" in providers.SYSTEM_PROMPT
+    assert "Use deadline.<name> with no .date suffix" in providers.SYSTEM_PROMPT
+
+
 def test_assistant_text_is_context_only_and_never_numbered_as_evidence():
     conversation = make_conversation(
         ("user", "Give me a dinner idea."),

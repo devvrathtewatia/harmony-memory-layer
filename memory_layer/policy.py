@@ -308,11 +308,16 @@ def check_operation(op, conversation, config, adult_slots=()):
     if op.op == "DELETE":
         return _check_delete(op)
 
+    novel_metadata = (
+        op.slot in NOVEL_SLOTS
+        and re.search(r"\b(?:writing|write)\s+(?:a\s+)?novel\b",
+                      op.evidence_clause, re.IGNORECASE)
+    )
     return (
         _check_subject(op, turn, user_turns, adult_slots)
-        or _check_hard_exclusions(op)
+        or (None if novel_metadata else _check_hard_exclusions(op))
         or _check_is_a_statement(op)
-        or _check_sensitive(op, turn, config)
+        or (None if novel_metadata else _check_sensitive(op, turn, config))
         or _check_shape(op)
         or _check_dates(op, conversation.started_at)
     )
@@ -379,8 +384,14 @@ def _check_is_a_statement(op):
     clause = op.evidence_clause.strip()
     is_preference = (op.slot or "").startswith("preference.")
     # "Can you reply in Spanish from now on?" is a real preference (POLICY.md
-    # section 1, step 4), so only non-preference questions are refused.
-    if clause.endswith("?") and not is_preference:
+    # section 1, step 4). A final question must not cancel an earlier
+    # declarative sentence in the same evidence turn.
+    sentences = re.split(r"(?<=[.!?])\s+", clause)
+    has_prior_statement = any(
+        sentence.strip() and not sentence.rstrip().endswith("?")
+        for sentence in sentences[:-1]
+    )
+    if clause.endswith("?") and not is_preference and not has_prior_statement:
         return "question"
     if _HYPOTHETICAL.search(clause):
         return "not_asserted"
