@@ -79,7 +79,7 @@ def response_schema():
     properties = {}
     for name, kind, allowed, may_be_null in OPERATION_FIELDS:
         entry = {"type": [kind, "null"] if may_be_null else kind}
-        if allowed:
+        if allowed and name != "topic":   # an odd topic must not sink the answer
             entry["enum"] = list(allowed) + ([None] if may_be_null else [])
         properties[name] = entry
 
@@ -133,6 +133,8 @@ def parse_response(raw):
     for number, item in enumerate(raw["operations"], start=1):
         if not isinstance(item, dict) or set(item) != set(names):
             raise BadResponse(f"operation {number} does not have exactly the expected fields")
+        if item["topic"] not in TOPICS:
+            item = {**item, "topic": None}
         for name, kind, allowed, may_be_null in OPERATION_FIELDS:
             value = item[name]
             if value is None:
